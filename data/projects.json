@@ -227,5 +227,21 @@
     },
     "peopleImpacted": null,
     "status": "completed"
+  },
+  {
+    "id": 16,
+    "name": {
+      "es": "TAIlored",
+      "en": "TAIlored",
+      "val": "TAIlored"
+    },
+    "description": {
+      "es": "TAIlored es un juego web gratuito y anónimo que enseña a detectar la desinformación usando la misma técnica que la hace peligrosa: la personalización. Mezcla titulares reales de medios publicados en los últimos días con noticias falsas escritas por IA para tu edad, tu zona y tus intereses, y tras cada respuesta muestra la técnica de manipulación usada, por qué iba dirigida a ti y las pistas que la delatan. Se basa en la teoría de la inoculación psicológica (prebunking) y ofrece una edición diaria, un modo de entrenamiento personalizado y un modo Muerte Súbita. Nace de AIwareness, que ya juegan más de 20 hubs de Global Shapers en cinco continentes.",
+      "en": "TAIlored is a free, anonymous web game that teaches people to spot disinformation by using the very trick that makes it dangerous: personalisation. It mixes real headlines from published outlets with fakes written by AI for your age, region and interests, and after every answer shows the manipulation technique used, why it was aimed at you and the cues that give it away. It is grounded in psychological inoculation theory (prebunking) and offers a daily edition, a personalised training mode and a Sudden Death mode. It grows out of AIwareness, now played by over 20 Global Shapers hubs on five continents.",
+      "val": "TAIlored és un joc web gratuït i anònim que ensenya a detectar la desinformació usant la mateixa tècnica que la fa perillosa: la personalització. Barreja titulars reals de mitjans publicats en els últims dies amb notícies falses escrites per IA per a la teua edat, la teua zona i els teus interessos, i després de cada resposta mostra la tècnica de manipulació utilitzada, per què anava dirigida a tu i les pistes que la delaten. Es basa en la teoria de la inoculació psicològica (prebunking) i oferix una edició diària, un mode d'entrenament personalitzat i un mode Mort Sobtada. Naix d'AIwareness, que ja juguen més de 20 hubs de Global Shapers en cinc continents."
+    },
+    "url": "https://tailored-gs.vercel.app/en",
+    "peopleImpacted": null,
+    "status": "ongoing"
   }
 ]
