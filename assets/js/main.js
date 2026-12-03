@@ -247,7 +247,7 @@
     tile.member = member;
     tile.img.src = member.photo;
     tile.img.alt = '';
-    tile.img.style.objectPosition = member.photoPosition || 'center 30%';
+    tile.img.style.objectPosition = member.photoPosition || 'center';
     tile.label.innerHTML = `${escapeHtml(member.name)}<small>${escapeHtml(localized(member.role, lang))}</small>`;
   }
 
