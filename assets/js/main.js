@@ -3,7 +3,8 @@
  * Handles: loading team.json / projects.json, rendering language-aware
  * cards, the team bio modal, the project status filter, the ticker,
  * mobile nav, sticky-nav shadow, the animated stat counters, the scroll
- * reveals, and the homepage previews of ongoing projects and team faces.
+ * reveals, the homepage previews of ongoing projects and team faces, and
+ * the shuffled photo mosaic on the team page.
  */
 (function () {
   'use strict';
@@ -71,7 +72,7 @@
         .catch(() => {});
 
     const jobs = [];
-    if (needs(['teamGrid', 'teamFaces'], 'team')) {
+    if (needs(['teamGrid', 'teamFaces', 'teamMosaic'], 'team')) {
       jobs.push(load('data/team.json', (d) => (teamData = d)));
     }
     if (needs(['projectsGrid', 'projectsPreview'], 'projects')) {
@@ -165,6 +166,269 @@
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && overlay.classList.contains('open')) closeTeamModal();
+    });
+  }
+
+  // ---------- team mosaic (team page) ----------
+  // Replaces a static group photo that would date quickly: every member
+  // photo in team.json is packed into a random grid of mixed tile sizes,
+  // so the band looks different on each visit. Hovering (or dragging a
+  // finger across it) spotlights a person; clicking opens their bio. Tiles
+  // also swap photos now and then while the band is on screen.
+  const MOSAIC_SHAPES = [
+    { w: 1, h: 1, weight: 5 },
+    { w: 2, h: 1, weight: 2 },
+    { w: 1, h: 2, weight: 3 },
+    { w: 2, h: 2, weight: 2 }
+  ];
+  const MOSAIC_SWAP_MS = 2800;
+  const mosaic = { members: [], tiles: [], cols: 0, rows: 0, timer: null, visible: false, paused: false };
+
+  function shuffled(list) {
+    const out = list.slice();
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+  }
+
+  function pickWeighted(options) {
+    const total = options.reduce((sum, o) => sum + o.weight, 0);
+    let roll = Math.random() * total;
+    return options.find((o) => (roll -= o.weight) < 0) || options[0];
+  }
+
+  // Packs the grid column by column with no holes: at each empty cell,
+  // choose a random shape that still fits. When there are more cells than
+  // photos, bigger shapes get extra weight so faces repeat less often.
+  function packMosaic(cols, rows, photoCount) {
+    const taken = Array.from({ length: rows }, () => new Array(cols).fill(false));
+    const fits = (r, c, shape) => {
+      if (r + shape.h > rows || c + shape.w > cols) return false;
+      for (let dr = 0; dr < shape.h; dr++) {
+        for (let dc = 0; dc < shape.w; dc++) {
+          if (taken[r + dr][c + dc]) return false;
+        }
+      }
+      return true;
+    };
+    const crowded = cols * rows > photoCount * 1.3;
+    // On narrow bands a 2x2 tile would swallow too much of the strip.
+    const shapes = cols < 6 ? MOSAIC_SHAPES.filter((s) => s.w * s.h < 4) : MOSAIC_SHAPES;
+    const slots = [];
+    for (let c = 0; c < cols; c++) {
+      for (let r = 0; r < rows; r++) {
+        if (taken[r][c]) continue;
+        const options = shapes.filter((s) => fits(r, c, s)).map((s) => ({
+          ...s,
+          weight: crowded && s.w * s.h > 1 ? s.weight * 2 : s.weight
+        }));
+        const shape = pickWeighted(options);
+        for (let dr = 0; dr < shape.h; dr++) {
+          for (let dc = 0; dc < shape.w; dc++) taken[r + dr][c + dc] = true;
+        }
+        slots.push({ row: r, col: c, w: shape.w, h: shape.h });
+      }
+    }
+    return slots;
+  }
+
+  function mosaicGeometry(el) {
+    const height = el.clientHeight || 360;
+    const rows = height < 330 ? 2 : 3;
+    const cell = height / rows;
+    const cols = Math.max(5, Math.round(el.clientWidth / cell));
+    return { cols, rows };
+  }
+
+  function setTilePhoto(tile, member) {
+    const lang = window.i18n.getLang();
+    tile.member = member;
+    tile.img.src = member.photo;
+    tile.img.alt = '';
+    tile.img.style.objectPosition = member.photoPosition || 'center 30%';
+    tile.label.innerHTML = `${escapeHtml(member.name)}<small>${escapeHtml(localized(member.role, lang))}</small>`;
+  }
+
+  function buildMosaic(animate) {
+    const el = document.getElementById('teamMosaic');
+    const { cols, rows } = mosaicGeometry(el);
+    mosaic.cols = cols;
+    mosaic.rows = rows;
+    el.style.setProperty('--mosaic-cols', cols);
+    el.style.setProperty('--mosaic-rows', rows);
+    el.innerHTML = '';
+    el.classList.remove('has-active');
+
+    // Shuffle once, then cycle through the deck so repeats sit far apart.
+    const deck = shuffled(mosaic.members);
+    mosaic.tiles = packMosaic(cols, rows, deck.length).map((slot, i) => {
+      const node = document.createElement('div');
+      node.className = 'mosaic-tile';
+      node.style.gridColumn = `${slot.col + 1} / span ${slot.w}`;
+      node.style.gridRow = `${slot.row + 1} / span ${slot.h}`;
+      const img = document.createElement('img');
+      img.decoding = 'async';
+      img.draggable = false;
+      const label = document.createElement('span');
+      label.className = 'mosaic-name';
+      node.append(img, label);
+      el.appendChild(node);
+
+      const tile = { node, img, label, member: null };
+      node.tile = tile;
+      setTilePhoto(tile, deck[i % deck.length]);
+      const delay = animate ? 60 + Math.random() * 520 : 0;
+      setTimeout(() => node.classList.add('is-in'), delay);
+      return tile;
+    });
+  }
+
+  function setActiveTile(node) {
+    const el = document.getElementById('teamMosaic');
+    el.querySelectorAll('.mosaic-tile.is-active').forEach((t) => {
+      if (t !== node) t.classList.remove('is-active');
+    });
+    if (node) node.classList.add('is-active');
+    el.classList.toggle('has-active', !!node);
+    mosaic.paused = !!node;
+  }
+
+  // Swaps one random tile to a face that is not on screen yet (or, when
+  // everyone is already visible, trades photos between two tiles).
+  function swapRandomTile() {
+    if (mosaic.paused || !mosaic.visible || document.hidden || mosaic.tiles.length < 2) return;
+    const shown = new Set(mosaic.tiles.map((t) => t.member));
+    const hidden = mosaic.members.filter((m) => !shown.has(m));
+    const tile = mosaic.tiles[Math.floor(Math.random() * mosaic.tiles.length)];
+    let next;
+    if (hidden.length) {
+      next = hidden[Math.floor(Math.random() * hidden.length)];
+    } else {
+      const other = mosaic.tiles[Math.floor(Math.random() * mosaic.tiles.length)];
+      if (other === tile) return;
+      next = other.member;
+      fadeSwap(other, tile.member);
+    }
+    fadeSwap(tile, next);
+  }
+
+  function fadeSwap(tile, member) {
+    tile.img.classList.add('is-swapping');
+    setTimeout(() => {
+      setTilePhoto(tile, member);
+      const show = () => tile.img.classList.remove('is-swapping');
+      if (tile.img.complete) show();
+      else tile.img.addEventListener('load', show, { once: true });
+    }, 500);
+  }
+
+  function initMosaicInteraction(el) {
+    const tileAt = (x, y) => {
+      const hit = document.elementFromPoint(x, y);
+      return hit && el.contains(hit) ? hit.closest('.mosaic-tile') : null;
+    };
+
+    // Mouse: spotlight follows the cursor.
+    el.addEventListener('pointerover', (e) => {
+      // Ignore the thin gaps between tiles so the spotlight doesn't flicker.
+      const node = e.target.closest('.mosaic-tile');
+      if (e.pointerType === 'mouse' && node) setActiveTile(node);
+    });
+    el.addEventListener('pointerleave', (e) => {
+      if (e.pointerType === 'mouse') setActiveTile(null);
+    });
+
+    // Touch / pen: dragging a finger sideways sweeps the spotlight across
+    // faces (vertical drags still scroll the page, see touch-action).
+    el.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse' && e.buttons) setActiveTile(tileAt(e.clientX, e.clientY));
+    });
+
+    // Mouse clicks open the bio straight away. On touch, the first tap
+    // spotlights a face and a second tap on the same face opens it.
+    let touchArmed = null;
+    let lastPointer = 'mouse';
+    el.addEventListener('click', (e) => {
+      const node = e.target.closest('.mosaic-tile');
+      if (!node) return;
+      if (lastPointer !== 'mouse' && touchArmed !== node) {
+        touchArmed = node;
+        setActiveTile(node);
+        return;
+      }
+      touchArmed = null;
+      openTeamModal(node.tile.member);
+    });
+    el.addEventListener('pointerdown', (e) => {
+      lastPointer = e.pointerType || 'mouse';
+      if (lastPointer === 'mouse') touchArmed = null;
+    });
+    document.addEventListener('pointerdown', (e) => {
+      if (!el.contains(e.target) && touchArmed) {
+        touchArmed = null;
+        setActiveTile(null);
+      }
+    });
+  }
+
+  function renderTeamMosaic() {
+    const el = document.getElementById('teamMosaic');
+    const figure = document.getElementById('teamMosaicFigure');
+    if (!el) return;
+
+    // Keep only members whose photo actually loads.
+    const withPhoto = teamData.filter((m) => m.photo);
+    const checks = withPhoto.map(
+      (m) =>
+        new Promise((resolve) => {
+          const probe = new Image();
+          probe.onload = () => resolve(m);
+          probe.onerror = () => resolve(null);
+          probe.src = m.photo;
+        })
+    );
+    Promise.all(checks).then((results) => {
+      mosaic.members = results.filter(Boolean);
+      if (!mosaic.members.length) {
+        figure.remove();
+        return;
+      }
+      figure.classList.remove('no-photo');
+      buildMosaic(true);
+      initMosaicInteraction(el);
+
+      document.getElementById('mosaicShuffle').addEventListener('click', () => {
+        mosaic.tiles.forEach((t) => t.node.classList.remove('is-in'));
+        setTimeout(() => buildMosaic(true), 280);
+      });
+
+      // Rebuild only when the number of columns or rows would change.
+      let resizeTimer;
+      window.addEventListener('resize', () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => {
+          const { cols, rows } = mosaicGeometry(el);
+          if (cols !== mosaic.cols || rows !== mosaic.rows) buildMosaic(false);
+        }, 200);
+      });
+
+      // Names/roles follow the language switch.
+      window.addEventListener('languagechange', () => {
+        mosaic.tiles.forEach((t) => setTilePhoto(t, t.member));
+      });
+
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduceMotion) return;
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver((entries) => {
+          mosaic.visible = entries[0].isIntersecting;
+        }).observe(el);
+      } else {
+        mosaic.visible = true;
+      }
+      mosaic.timer = setInterval(swapRandomTile, MOSAIC_SWAP_MS);
     });
   }
 
@@ -459,6 +723,7 @@
   loadData().then(() => {
     renderAlumni();
     renderTeamFaces();
+    renderTeamMosaic();
     initStatCounters();
 
     // First paint waits for i18n's initial languagechange event so team/

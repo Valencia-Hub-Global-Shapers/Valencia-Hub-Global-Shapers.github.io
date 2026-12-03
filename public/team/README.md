@@ -7,11 +7,13 @@ Recommended: square or 4:3 photos, at least 600px wide, under ~300KB each.
 
 ## Site photos (not here, in `assets/img/`)
 
-Two full-bleed photos live in `assets/img/`, not this folder:
-
 - `hub-hero.jpg`: homepage hero band. A wide landscape / aerial group
   shot works best; shown up to 520px tall, cropped `center 42%`.
-- `Team-Photo.jpeg`: photo band under the Team page header. Landscape,
-  shown up to 480px tall, cropped `center 38%`.
+  If the file is missing the band is simply hidden, so nothing breaks.
 
-If either file is missing the band is simply hidden, so nothing breaks.
+## Team page mosaic
+
+The band under the Team page header is no longer a fixed group photo. It is
+built automatically from every `photo` in `data/team.json`, reshuffled on
+each visit, so adding or removing a member updates it with no extra work.
+`photoPosition` is reused there to keep faces centred in each tile.

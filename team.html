@@ -53,13 +53,16 @@
   </div>
 </section>
 
-<!-- ============================= TEAM PHOTO ============================= -->
-<figure class="page-figure no-photo">
-  <img class="page-figure-photo" src="assets/img/Team-Photo.jpeg"
-       alt="The Global Shapers Valencia hub team together on a Valencia street"
-       onload="this.closest('.page-figure').classList.remove('no-photo')"
-       onerror="this.closest('.page-figure').remove()" />
-  <figcaption class="page-figure-caption" data-i18n="team.photoCaption">The Valencia hub team, out in the city</figcaption>
+<!-- ============================= TEAM MOSAIC ============================= -->
+<!-- Built at runtime from the photos in data/team.json, reshuffled on every
+     visit. Hidden until at least one photo has loaded. -->
+<figure class="page-figure team-mosaic-figure no-photo" id="teamMosaicFigure">
+  <div class="team-mosaic" id="teamMosaic" aria-hidden="true"></div>
+  <button type="button" class="mosaic-shuffle" id="mosaicShuffle"
+          data-i18n-attr="aria-label:team.mosaicShuffle" aria-label="Shuffle the mosaic">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/></svg>
+  </button>
+  <figcaption class="page-figure-caption" data-i18n="team.photoCaption">Our Shapers, shuffled anew on every visit. Hover or tap a face to meet them.</figcaption>
 </figure>
 
 <!-- ============================= TEAM GRID ============================= -->
